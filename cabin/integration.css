@@ -304,12 +304,7 @@ body.mobile-game #vehicleCabinPreview .practice-steering{align-items:center}
 #vehicleDeviceModal input[type=color]{width:50px;height:34px;border:1px solid #57718b;border-radius:5px;background:#193442;cursor:pointer}
 /* RC11 settings-only exterior viewer; no impact on driving canvas or mirrors. */
 #cabModal .cab-vehicle-3d{position:relative;isolation:isolate;width:100%;min-width:0;height:clamp(210px,52vh,334px);overflow:hidden;background:#1f2e3a;border-radius:3px;}
-#cabModal canvas.cab-vehicle-3d-canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block;touch-action:none;cursor:grab;transform:none!important;}
-#cabModal canvas.cab-vehicle-3d-canvas:active{cursor:grabbing;}
-#cabModal .cab-vehicle-3d-hint,#cabModal .cab-dialog-body .cab-vehicle-3d-reset{position:absolute;z-index:1;background:#172a39e8;border:1px solid #506b81;border-radius:4px;color:#e1edf4;font-size:10px;padding:4px 7px;line-height:1.5;}
-#cabModal .cab-vehicle-3d-hint{top:6px;left:7px;pointer-events:none;}
-#cabModal .cab-dialog-body .cab-vehicle-3d-reset{bottom:7px;right:7px;min-height:26px;text-align:center;cursor:pointer;}
+#cabModal canvas.cab-vehicle-3d-canvas{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block;pointer-events:none;touch-action:auto;transform:none!important;}
 #cabModal .cab-vehicle-3d-status{position:absolute;inset:0;display:grid;place-content:center;padding:20px;text-align:center;color:#c4dce5;font-size:13px;pointer-events:none;}
 #cabModal .cab-vehicle-3d-status[hidden]{display:none;}
 body.mobile-game #cabModal .cab-vehicle-3d{height:clamp(150px,44vh,230px);}
-body.mobile-game #cabModal canvas.cab-vehicle-3d-canvas{touch-action:none!important;}

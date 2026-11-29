@@ -122,3 +122,11 @@ body.mobile-game .touch,body.mobile-game .touch button[data-key],body.mobile-gam
  -webkit-user-select:none;
  user-select:none;
 }
+
+/* RC15: K13 mobile cockpit only. Preserve truck and desktop positions. */
+body.cabin3d-ready.mobile-game.cab-k13-active .touch .steering{left:0;transform:none;}
+body.mobile-game.cab-k13-active #cabProbeNav{left:26%;max-width:calc(52% - 12px);}
+body.mobile-game.cab-k13-active #cabProbeNav .cab-probe-buttons{max-width:100%;}
+body.mobile-game.cab-k13-active #cabProbeNav button{min-width:0;white-space:nowrap;font-size:clamp(9px,1.1vw,12px);}
+body.mobile-game.cab-k13-active #cabMission{left:26%;max-width:calc(52% - 12px);width:max-content;}
+body.mobile-game.cab-k13-active #cabQualityHud{right:8px!important;width:min(190px,22%)!important;}

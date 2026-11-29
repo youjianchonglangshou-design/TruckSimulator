@@ -29,7 +29,7 @@ function wiperHitCorners(){
 }
 function updateWiperHitPreview(s){
  const svg=preview;if(!svg)return;
- if(s.view!==0||svc.ui.modal?.classList.contains('open')){svg.setAttribute('hidden','');return;}
+ if((s.vehicleId&&s.vehicleId!=='truck')||s.view!==0||svc.ui.modal?.classList.contains('open')){svg.setAttribute('hidden','');return;}
  const corners=wiperHitCorners();if(!corners){svg.setAttribute('hidden','');return;}
  svg.removeAttribute('hidden');
  const viewBox=`0 0 ${svc.worldW} ${svc.worldH}`,points=corners.map(p=>`${(p.x+1)*svc.worldW/2},${(1-p.y)*svc.worldH/2}`).join(' ');
@@ -37,7 +37,7 @@ function updateWiperHitPreview(s){
  if(polygon.getAttribute('points')!==points)polygon.setAttribute('points',points);
 }
 function wiperTarget(e){
- if(e.target!==polygon||preview.hasAttribute('hidden')||!document.body.classList.contains('cabin3d-ready')||!svc.mounts?.root.visible||svc.ui.modal?.classList.contains('open')||svc.b.snapshot().view!==0||window.TruckSharedMusic?.isOpen())return null;
+ if((svc.b.snapshot().vehicleId&&svc.b.snapshot().vehicleId!=='truck')||e.target!==polygon||preview.hasAttribute('hidden')||!document.body.classList.contains('cabin3d-ready')||!svc.mounts?.root.visible||svc.ui.modal?.classList.contains('open')||svc.b.snapshot().view!==0||window.TruckSharedMusic?.isOpen())return null;
  return svc.physicalButtons.find(x=>x.kind==='wiper')||null;
 }
 return Object.freeze({mount,unmount,surface,wiperHitCorners,updateWiperHitPreview,wiperTarget});

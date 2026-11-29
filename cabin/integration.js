@@ -1,4 +1,4 @@
-/* TruckSimulator v6.0.0-alpha.REBUILD-DEV.17-P09-RC14 — real-game bridge into user-approved RC15 Three.js shell.
+/* TruckSimulator v6.0.0-alpha.REBUILD-DEV.17-P09-RC15 — real-game bridge into user-approved RC15 Three.js shell.
    No duplicate physics, stages, weather, music player, or quality controller. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id), b=window.TruckCabinBridge, M=window.TruckCabinRebuild, U=window.TruckCabinUserLayout;
@@ -25,7 +25,7 @@ let mirrorCabin=null,radarCabin=null,car=null,carKey='',carPublisher=null,carBut
 const isCar=()=>b.vehicles.activeId()!=='truck';
 function vehiclePaint(){if(!carPaint)carPaint=TruckVehiclePaint.create(b.vehicles.storageFor('NissanMarch_K13'));return {get:()=>({shell:carPaint.get()||'#e9e9e4'}),set:(k,v)=>carPaint.set(v),save:()=>true,reset:()=>carPaint.reset()};}
 function currentPaint(){return isCar()?vehiclePaint():paint;}
-function releaseCar(){if(!car)return;TruckV6TransmissionCabinInstance().cancelDrag();carPublisher?.unmount();carPublisher=null;if(physicalPressed?.button?.vehicleMesh){cancelPhysicalLongPress();physicalPressed=null;}if(physicalHover?.vehicleMesh)physicalHover=null;if(carMirrorMaterial){const {face,original}=carMirrorMaterial;face.material.dispose();face.material=original;carMirrorMaterial=null;}scene.remove(car.root);carMusic=null;car.dispose();car=null;carKey='';carButtons=[];carGearDrag=null;}
+function releaseCar(){if(!car)return;clearMobileButtonFlashes();TruckV6TransmissionCabinInstance().cancelDrag();carPublisher?.unmount();carPublisher=null;if(physicalPressed?.button?.vehicleMesh){cancelPhysicalLongPress();physicalPressed=null;}if(physicalHover?.vehicleMesh)physicalHover=null;if(carMirrorMaterial){const {face,original}=carMirrorMaterial;face.material.dispose();face.material=original;carMirrorMaterial=null;}scene.remove(car.root);carMusic=null;car.dispose();car=null;carKey='';carButtons=[];carGearDrag=null;}
 function ensureCar(s){const provider=TruckVehicleCabins.get(s.vehicleId),p=K13ApprovedLayout.settings,key=s.vehicleId+':'+K13Native.eyePose(p,s.probe).outside;
  if(car&&key===carKey)return;
  if(!car)mirrorCabin.unmount();else releaseCar();
@@ -59,7 +59,7 @@ function stopFor2D(){
  if(stoppedFor2D)return;stoppedFor2D=true;alive=false;clearTimeout(contextRestoreDeadline);
  if(window.TruckCabinView){window.TruckCabinView.active=false;window.TruckCabinView.uiPaused=false;}
  if(ui.modal?.classList.contains('open'))closeModal();
- host.hidden=true;releaseCar();cssText?.dispose();TruckTextTexture.disableCapture();renderer?.dispose?.();
+ host.hidden=true;clearMobileButtonFlashes();releaseCar();cssText?.dispose();TruckTextTexture.disableCapture();renderer?.dispose?.();
 }
 
 let displayCalibration=displayCal.load();
@@ -75,6 +75,21 @@ const raycaster=new T.Raycaster();
 const pointerNdc=new T.Vector2();
 let physicalPressed=null, physicalHover=null, physicalLongPressTimer=null, physicalTooltipHideTimer=null;
 const PHYSICAL_LONG_PRESS_MS=550;
+// Mobile-only confirmation on the exact 3D pad; never tint a shared material.
+const mobileButtonFlashes=new Map();
+function clearMobileButtonFlashes(){for(const stop of [...mobileButtonFlashes.values()])stop();}
+function flashMobileButton(button){
+ const mesh=button?.mesh;
+ if(!mesh?.material?.clone||!document.body.classList.contains('mobile-game')||
+    !(button.mode==='door'||(button.mode==='wheel'&&['lowbeam','highbeam','horn','wiper','sliders'].includes(button.kind))))return;
+ mobileButtonFlashes.get(mesh)?.();
+ const original=mesh.material,lit=original.clone();
+ if(lit.color)lit.color.set('#58e4cf');
+ if(lit.emissive){lit.emissive.set('#239e91');lit.emissiveIntensity=.85;}
+ mesh.material=lit;
+ const stop=()=>{clearTimeout(timer);if(mesh.material===lit)mesh.material=original;lit.dispose();mobileButtonFlashes.delete(mesh);};
+ const timer=setTimeout(stop,320);mobileButtonFlashes.set(mesh,stop);
+}
 function add(parent,tag,id,contents='',klass=''){
  const el=document.createElement(tag);if(id)el.id=id;if(klass)el.className=klass;if(contents)el.textContent=contents;parent.append(el);return el;
 }
@@ -516,7 +531,7 @@ function initUi(){
  ui.weatherText=ui.weather.querySelector('span');
  ui.danger=add(host,'div','cabDanger','');ui.danger.hidden=true;
  ui.help=add(host,'button','cabHelp','?','cab-control');on(ui.help,()=>openModal('help'));
- add(host,'span','cabBrand','TERMINAL DRIVER · v6.0.0-alpha.REBUILD-DEV.17-P09-RC14');
+ add(host,'span','cabBrand','TERMINAL DRIVER · v6.0.0-alpha.REBUILD-DEV.17-P09-RC15');
  const make=(id,title,func,cls='')=>{const btn=add(host,'button',id,title,'cab-physical '+cls);btn.title=title;btn.setAttribute('aria-label',title);on(btn,func);return btn};
  ui.returnCab=add(host,'button','cabReturn','上車','cab-control');on(ui.returnCab,()=>action('view'));
  // The seven physical door/wheel switches are Three.js meshes, not HTML buttons.
@@ -539,7 +554,7 @@ function initUi(){
  ui.modalBody=add(card,'div',null,'','cab-dialog-body');
  ui.modal.addEventListener('pointerdown',e=>{if(e.target===ui.modal)closeModal()});
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.modal.classList.contains('open'))closeModal()});
- if(window.TruckMobileCabin)window.TruckMobileCabin.install({host,b,surface:$('scene'),wiper:TruckV6WiperCabinInstance().surface(),pick:pickPhysicalButton,wiperTarget,startShifterDrag,moveShifterDrag,finishShifterDrag,ownsGear,cancelGear:()=>{carGearDrag=null;TruckV6TransmissionCabinInstance().cancelDrag()},lookAllowed:()=>b.lookAllowed(),cl});else initPhysicalPointerInput();
+ if(window.TruckMobileCabin)window.TruckMobileCabin.install({host,b,surface:$('scene'),wiper:TruckV6WiperCabinInstance().surface(),pick:pickPhysicalButton,wiperTarget,flashButton:flashMobileButton,startShifterDrag,moveShifterDrag,finishShifterDrag,ownsGear,cancelGear:()=>{carGearDrag=null;TruckV6TransmissionCabinInstance().cancelDrag()},lookAllowed:()=>b.lookAllowed(),cl});else initPhysicalPointerInput();
  // Three.js viewport has pointer-events:none; front-world drags only turn the head when safe.
  if(!window.TruckMobileCabin){let drag=null;$('scene').addEventListener('pointerdown',e=>{
   if(!b.lookAllowed()||!document.body.classList.contains('cabin3d-ready')||e.target!==$('scene'))return;
@@ -593,7 +608,8 @@ const mobileProjectedBounds=mesh=>{if(!mesh?.geometry)return null;mesh.updateWor
 function updateAnchors(s){
  const active=s.view===0;
 
- if(isCar())TruckV6WiperCabinInstance().surface().style.display='none';else updateWiperHitPreview(s);
+ updateWiperHitPreview(s);
+ document.body.classList.toggle('cab-k13-active',isCar());
  window.TruckPerformance?.setCabinHudActive?.(active);
  if(!active||ui.modal?.classList.contains('open')){setPhysicalFeedback(physicalHover,0);physicalHover=null;hidePhysicalTooltip()}
  document.body.classList.toggle('cab-inspecting',s.view===3);
@@ -616,7 +632,7 @@ function updateAnchors(s){
  if(radar){radar.mesh.parent.visible=active;radar.mesh.material.color.set(s.radarEnabled?'#53b5a1':'#3d7784');
   radar.baseColor?.set(s.radarEnabled?'#53b5a1':'#3d7784');}
  refreshPhysicalButtonLabels(s);
- if(window.TruckMobileCabin){window.TruckMobileCabin.anchors(s,physicalButtons.filter(button=>button.mode==='door'||['parking','radar','youtube'].includes(button.kind)).map(button=>({kind:button.kind,mode:button.mode,label:button.label,run:button.run,visible:active&&mounts.root.visible&&Math.abs(s.probe)<1&&(button.kind!=='radar'||s.difficultyMode===0),bounds:()=>mobileProjectedBounds(button.mesh)})),mobileProjectedBounds(local('shifter-knob')));}
+ if(window.TruckMobileCabin){window.TruckMobileCabin.anchors(s,physicalButtons.filter(button=>button.mode==='door'||['parking','radar','youtube'].includes(button.kind)).map(button=>({...button,visible:active&&mounts.root.visible&&Math.abs(s.probe)<1&&(button.kind!=='radar'||s.difficultyMode===0),bounds:()=>mobileProjectedBounds(button.mesh)})),mobileProjectedBounds(local('shifter-knob')));}
 
 
 }
@@ -677,7 +693,7 @@ function tick(ms){if(window.TruckCabinStartup?.isCancelled?.()){stopFor2D();retu
 function init(){try{
  if(window.TruckCabinStartup?.isCancelled?.())return;
  init3d();initUi();resize();host.hidden=false;
- window.TruckCabinView={active:true,cancelInput:cancelCabinInput,prepareMusicOpen:()=>{if(ui.modal.classList.contains('open'))closeModal();else window.TruckCabinView.uiPaused=false;},syncPauseState:()=>{window.TruckCabinView.uiPaused=!!window.TruckCabinView.active&&ui.modal.classList.contains('open');},stopFor2D,paint,renderer,scene,camera,mounts,shell,version:'6.0.0-alpha.REBUILD-DEV.17-P09-RC14',getDeviceDiagnostics:()=>registry.status(),getQualityDiagnostics:()=>({tier:b.snapshot().quality,webglPixelRatio:appliedPixelRatio,mirrorFrames:frame,contextLossCount}),displaySurfaces,getTextDiagnostics:()=>cssText.diagnostics(),getDisplayCalibration:()=>displayCal.normalize(displayCalibration),physicalButtons,getBrakeCalibration:()=>TruckV6BrakeCabinInstance().getCalibration(),getState:()=>b.snapshot(),getPaint:()=>currentPaint().get(),getInteractionCalibration:()=>interactionCal.normalize(interactionCalibration),getWiperHitCorners:()=>wiperHitCorners()?.map(p=>({x:p.x,y:p.y,z:p.z}))||null};
+ window.TruckCabinView={active:true,cancelInput:cancelCabinInput,prepareMusicOpen:()=>{if(ui.modal.classList.contains('open'))closeModal();else window.TruckCabinView.uiPaused=false;},syncPauseState:()=>{window.TruckCabinView.uiPaused=!!window.TruckCabinView.active&&ui.modal.classList.contains('open');},stopFor2D,paint,renderer,scene,camera,mounts,shell,version:'6.0.0-alpha.REBUILD-DEV.17-P09-RC15',getDeviceDiagnostics:()=>registry.status(),getQualityDiagnostics:()=>({tier:b.snapshot().quality,webglPixelRatio:appliedPixelRatio,mirrorFrames:frame,contextLossCount}),displaySurfaces,getTextDiagnostics:()=>cssText.diagnostics(),getDisplayCalibration:()=>displayCal.normalize(displayCalibration),physicalButtons,getBrakeCalibration:()=>TruckV6BrakeCabinInstance().getCalibration(),getState:()=>b.snapshot(),getPaint:()=>currentPaint().get(),getInteractionCalibration:()=>interactionCal.normalize(interactionCalibration),getWiperHitCorners:()=>wiperHitCorners()?.map(p=>({x:p.x,y:p.y,z:p.z}))||null};
  requestAnimationFrame(tick);
  }catch(e){console.error('RC15 integration failed',e);cssText?.dispose();TruckTextTexture.disableCapture();if(renderer)renderer.dispose();document.body.classList.remove('cabin3d-ready');host.hidden=true;window.TruckCabinStartup?.fail(e);}
 }

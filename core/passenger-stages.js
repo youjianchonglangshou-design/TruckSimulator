@@ -13,7 +13,7 @@ function create(spec,P,pack,pass,index,options={}){
  const obstacles=scene?scene.obstacles():P.obstacles(index);
  const bounds=({NS2:{minX:-24,maxX:76,minZ:-8,maxZ:105},NS5:{minX:-115,maxX:100,minZ:-30,maxZ:130},DC3:{minX:-110,maxX:100,minZ:-320,maxZ:110}})[level.id]|| (mountain?{minX:-3000,maxX:3000,minZ:-3000,maxZ:3000}:{minX:-34,maxX:34,minZ:-36,maxZ:41});
  const project=(p,g)=>{const x=p.x-g.x,z=p.z-g.z;return {f:x*Math.sin(g.a)+z*Math.cos(g.a),r:x*Math.cos(g.a)-z*Math.sin(g.a)}};
- const at=(s,f,r=0)=>P.at(s.x,s.z,s.a,f,r),rear=s=>at(s,(spec.wheelbase-spec.length)/2),body=s=>({...at(s,spec.wheelbase/2),a:s.a,w:spec.width,l:spec.length});
+ const at=(s,f,r=0)=>P.at(s.x,s.z,s.a,f,r),rear=s=>at(s,-(spec.rearOverhang??(spec.length-spec.wheelbase)/2)),body=s=>({...at(s,spec.length/2-(spec.rearOverhang??(spec.length-spec.wheelbase)/2)),a:s.a,w:spec.width,l:spec.length});
  const roadBounds=p=>scene?scene.bounds(p):p.x>=bounds.minX&&p.x<=bounds.maxX&&p.z>=bounds.minZ&&p.z<=bounds.maxZ;
  const info=scene?.info?.()||null,rail=mountain?info.guardrailBufferRange:null;
  const fall=s=>mountain&&(scene.fallWheels?scene.fallWheels([0,spec.wheelbase].map(f=>({p:at(s,f),a:s.a,halfTrack:spec.track/2}))):[0,spec.wheelbase].some(f=>[-1,1].some(side=>{const q=scene.locate(at(s,f,side*spec.track/2));return q.s>rail[1]&&Math.abs(q.r)>q.w/2+.12;})));

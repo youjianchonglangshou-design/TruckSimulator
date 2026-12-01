@@ -308,3 +308,11 @@ body.mobile-game #vehicleCabinPreview .practice-steering{align-items:center}
 #cabModal .cab-vehicle-3d-status{position:absolute;inset:0;display:grid;place-content:center;padding:20px;text-align:center;color:#c4dce5;font-size:13px;pointer-events:none;}
 #cabModal .cab-vehicle-3d-status[hidden]{display:none;}
 body.mobile-game #cabModal .cab-vehicle-3d{height:clamp(150px,44vh,230px);}
+
+/* Bus-specific HUD alignment. Original truck and K13 layouts are untouched. */
+#cabBusDistance[hidden]{display:none!important}
+body.cab-bus-active #cabProbeNav{left:25%;top:8px;max-width:38vw}
+body.cab-bus-active #cabMission{top:8px;left:50%;max-width:24vw;width:max-content}
+body.cab-bus-active #cabBusDistance{font-size:clamp(10px,1.05vw,18px);color:#e1fbff;font-weight:700}
+body.cab-bus-active #cabQualityHud{right:10px!important;top:8px!important;max-width:20vw}
+@media(max-width:900px){body.cab-bus-active #cabProbeNav{left:23%;max-width:40vw}body.cab-bus-active #cabProbeNav .cab-probe-buttons{padding:2px;gap:2px}body.cab-bus-active #cabProbeNav button{font-size:9px;padding:3px}body.cab-bus-active #cabMission{left:55%;max-width:29vw}body.cab-bus-active #cabProbeNav .cab-angle{min-width:0;width:100%}body.cab-bus-active #cabProbeNav input{min-width:0;width:55%}}

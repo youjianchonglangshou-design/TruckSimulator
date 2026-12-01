@@ -8,11 +8,11 @@ const context=c=>globalThis.TruckTextTexture?.context(c)||c.getContext('2d');
 const size=c=>globalThis.TruckTextTexture?.size(c)||[c.width,c.height];
 function changed(surface,key){if(drawn.get(surface.texture)===key)return false;drawn.set(surface.texture,key);return true;}
 
-function drawSpeedometer(ctx,speed){
+function drawSpeedometer(ctx,speed,maxSpeed=30){
  // Original game's 0..30 km/h speed-dial language, redrawn in the same
  // transparent RC15 instrument texture, without creating another bezel.
  const cx=285,cy=306,r=202,start=.75*Math.PI,end=2.25*Math.PI;
- const value=svc.cl(Math.abs(Number(speed)||0)/30,0,1);
+ const value=svc.cl(Math.abs(Number(speed)||0)/maxSpeed,0,1);
  ctx.save();ctx.lineCap='round';
  ctx.beginPath();ctx.arc(cx,cy,r,start,end,false);ctx.lineWidth=16;ctx.strokeStyle='#4b6372';ctx.stroke();
  if(value>0){ctx.shadowColor='#5bdccb';ctx.shadowBlur=19;ctx.beginPath();ctx.arc(cx,cy,r,start,start+(end-start)*value,false);ctx.lineWidth=17;ctx.strokeStyle='#69e2c8';ctx.stroke();ctx.shadowBlur=0;}
@@ -23,7 +23,7 @@ function drawSpeedometer(ctx,speed){
   ctx.lineTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);
   ctx.lineWidth=major?5:3;ctx.strokeStyle=major?'#c4dbe0':'#789aa6';ctx.stroke();
   if(major){ctx.font='bold 37px system-ui';ctx.fillStyle='#d1dce2';ctx.textAlign='center';ctx.textBaseline='middle';
-   const lr=r-35;ctx.fillText(String(i*2),cx+Math.cos(a)*lr,cy+Math.sin(a)*lr)}
+   const lr=r-35;ctx.fillText(String(Math.round(i*maxSpeed/15)),cx+Math.cos(a)*lr,cy+Math.sin(a)*lr)}
  }
  ctx.restore();
 }

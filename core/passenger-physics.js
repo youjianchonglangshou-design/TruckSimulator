@@ -6,14 +6,14 @@ function create(raw,world=practiceWorld,geometry){
  if(!geometry?.overlap||!geometry?.corners)throw Error('passenger geometry dependency missing');
  const spec=Object.freeze({...raw});for(const k of ['length','width','wheelbase','track','minTurningRadius','maxForwardSpeed','maxReverseSpeed','acceleration0to100'])if(!Number.isFinite(spec[k])||spec[k]<=0)throw Error('invalid passenger specification '+k);
  const {length,width,wheelbase:L,track,minTurningRadius:R}=spec,r=Math.sqrt(R*R-L*L)-track/2;if(!(r>0)||L>length||track>width)throw Error('invalid axle or turning radius');
- const maxSteer=Math.atan(L/r),bounds=Object.freeze({...world.bounds}),obstacles=Object.freeze(world.obstacles.map(o=>Object.freeze({...o})));
+ const maxSteer=spec.maxSteerDeg?spec.maxSteerDeg*Math.PI/180:Math.atan(L/r),bounds=Object.freeze({...world.bounds}),obstacles=Object.freeze(world.obstacles.map(o=>Object.freeze({...o})));
  if(!['minX','maxX','minZ','maxZ'].every(k=>Number.isFinite(bounds[k]))||bounds.minX>=bounds.maxX||bounds.minZ>=bounds.maxZ||obstacles.some(o=>!['x','z','a','w','l'].every(k=>Number.isFinite(o[k]))||o.w<=0||o.l<=0))throw Error('invalid passenger practice world');
  const levels=Object.freeze([{id:'K13-P03-TEST',name:'單車體物理測試場',theme:'practice'}]);
  const at=(s,f)=>({x:s.x+Math.sin(s.a)*f,z:s.z+Math.cos(s.a)*f});
- const center=s=>at(s,L/2),body=s=>({...center(s),a:s.a,w:width,l:length}),rear=s=>at(s,(L-length)/2),front=s=>at(s,(L+length)/2),bodies=s=>[body(s)];
+ const center=s=>at(s,length/2-(spec.rearOverhang??(length-L)/2)),body=s=>({...center(s),a:s.a,w:width,l:length}),rear=s=>at(s,-(spec.rearOverhang??(length-L)/2)),front=s=>at(s,L+(spec.frontOverhang??(length-L)/2)),bodies=s=>[body(s)];
  function collision(s){const b=body(s);if(world.bodyCollision)return world.bodyCollision(b);return geometry.corners(b).some(p=>world.boundary?!world.boundary(p):p.x<bounds.minX||p.x>bounds.maxX||p.z<bounds.minZ||p.z>bounds.maxZ)||obstacles.some(o=>geometry.overlap(b,o))}
  function start(){return {x:world.start?.x??0,z:world.start?.z??0,a:world.start?.a??0,v:0,steer:0,gear:0,hits:0,contact:false,broken:false,elapsed:0}}
- const forward=spec.maxForwardSpeed/3.6,reverse=spec.maxReverseSpeed/3.6,acc=(100/3.6)/spec.acceleration0to100;
+ const forward=spec.maxForwardSpeed/3.6,reverse=spec.maxReverseSpeed/3.6,acc=spec.accelerationMps2??(100/3.6)/spec.acceleration0to100;
  function advance(initial,input={},dt=.02){
   if(!Number.isFinite(dt)||dt<0||dt>2)throw Error('invalid passenger dt');if(initial.broken||dt===0)return {...initial};
   if(!['x','z','a','v','steer','elapsed','hits'].every(k=>Number.isFinite(initial[k])))throw Error('invalid passenger state');
@@ -24,15 +24,15 @@ function create(raw,world=practiceWorld,geometry){
    const h=Math.min(remaining,.01,.075/(Math.abs(s.v)+.2));remaining-=h;
    let gear=s.gear;if(req===0||req===gear||Math.abs(s.v)<.15||Math.sign(s.v)===req)gear=req;
    let v=s.v;
-   if(braking)v=move(v,0,(input.hand?10:7)*h);
+   if(braking)v=move(v,0,(input.hand?(spec.emergencyBrakeDecelerationMps2??10):(spec.serviceBrakeDecelerationMps2??7))*h);
    else if(!gear||!throttle)v=move(v,0,(gear?1.25:.65)*h);
    else {
     // A slope can produce tiny opposite-direction creep in N. Consume only the
     // time needed to arrest it, then apply propulsion in the same substep.
     // Otherwise gravity restores the creep forever and D/R never accelerates.
     let driveTime=h;
-    if(v*gear<0){const stopTime=Math.abs(v)/7;v=move(v,0,7*h);driveTime=Math.max(0,h-stopTime);}
-    if(driveTime>0){const cap=gear>0?forward:reverse,mag=Math.abs(v),a=gear<0?1.8:acc*(mag<=100/3.6?1:Math.max(.18,1-.82*(mag-100/3.6)/Math.max(1,forward-100/3.6)));v=gear*move(mag,cap*throttle,a*driveTime);}
+    if(v*gear<0){const decel=spec.serviceBrakeDecelerationMps2??7,stopTime=Math.abs(v)/decel;v=move(v,0,decel*h);driveTime=Math.max(0,h-stopTime);}
+    if(driveTime>0){const cap=gear>0?forward:reverse,mag=Math.abs(v),a=gear<0?(spec.accelerationMps2??1.8):acc*(mag<=100/3.6?1:Math.max(.18,1-.82*(mag-100/3.6)/Math.max(1,forward-100/3.6)));v=gear*move(mag,cap*throttle,a*driveTime);}
    }
    if(!braking&&world.gravity){const g=world.gravity(s);if(Number.isFinite(g))v=clamp(v+g*h,-reverse,forward);}
    v=clamp(v,-reverse,forward);

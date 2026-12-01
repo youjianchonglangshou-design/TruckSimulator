@@ -3,9 +3,10 @@
 function createTransmissionSystemCabin(svc){
 const dragLocal=n=>svc.dragLocal?svc.dragLocal(n):svc.local(n);
 let shifterDrag=null,previousGear=null,previousTouch=null,knobCanvas=null,knobTexture=null;
+function setPreview(offset){if(svc.setGearPreview)return svc.setGearPreview(offset);const knob=dragLocal('shifter-knob-carrier');if(knob)knob.position.y=(svc.gearBaseY||0)+offset;}
 function ownsPointer(id){return shifterDrag?.id===id;}
 function isDragging(){return !!shifterDrag;}
-function cancelDrag(){if(!shifterDrag)return;shifterDrag=null;const knob=dragLocal('shifter-knob-carrier');if(knob)knob.position.y=svc.b.snapshot().gear*.085;}
+function cancelDrag(){if(!shifterDrag)return;shifterDrag=null;setPreview(svc.b.snapshot().gear*.085);}
 function pickShifterKnob(e){
  if(!document.body.classList.contains('cabin3d-ready')||!(svc.dragRoot||svc.mounts?.root)?.visible||(svc.ui.modal?.classList.contains('open'))||svc.b.snapshot().view!==0)return null;
  const rect=svc.canvas.getBoundingClientRect();if(!rect.width||!rect.height)return null;
@@ -22,7 +23,7 @@ function pickShifterKnob(e){
 function gearAxisInPixels(){
  const carrier=dragLocal('shifter-knob-carrier'),parent=carrier?.parent;if(!parent)return null;
  parent.updateWorldMatrix(true,false);svc.camera.updateMatrixWorld();
- const point=y=>{const v=new svc.T.Vector3(-.045,y,.15).applyMatrix4(parent.matrixWorld).project(svc.camera);
+ const point=y=>{const v=(svc.gearDragPoint?svc.gearDragPoint(y):new svc.T.Vector3(svc.gearBaseY?0:-.045,y+(svc.gearBaseY||0),svc.gearBaseY?-.01:.15)).applyMatrix4(parent.matrixWorld).project(svc.camera);
   return {x:(v.x+1)*.5*svc.worldW,y:(1-v.y)*.5*svc.worldH};};
  const up=point(.085),down=point(-.085);
  const dx=up.x-down.x,dy=up.y-down.y,len2=dx*dx+dy*dy;
@@ -46,7 +47,7 @@ function moveShifterDrag(e){
  d.moved ||= Math.hypot(mx,my)>5;
  const fraction=(mx*d.axis.dx+my*d.axis.dy)/d.axis.len2;
  d.preview=svc.cl(d.initial+.170*fraction,-.085,.085);
- const knob=dragLocal('shifter-knob-carrier');if(knob)knob.position.y=d.preview;
+ setPreview(d.preview);
 }
 function finishShifterDrag(e,cancel=false){
  const d=shifterDrag;if(!d||d.id!==e.pointerId)return;
@@ -56,7 +57,7 @@ function finishShifterDrag(e,cancel=false){
   const target=d.preview>.0425?1:d.preview<-.0425?-1:0;
   svc.action('gear',target); // the original game's setGear is the single authority
  }
- const knob=dragLocal('shifter-knob-carrier');if(knob)knob.position.y=svc.b.snapshot().gear*.085;
+ setPreview(svc.b.snapshot().gear*.085);
 }
 function syncShifterLabels(gear){
  const touch=(globalThis.document?.body?.classList.contains('mobile-game')||!!globalThis.matchMedia?.('(pointer:coarse)')?.matches);if(gear===previousGear&&touch===previousTouch)return;previousGear=gear;previousTouch=touch;

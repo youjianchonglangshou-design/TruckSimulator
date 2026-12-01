@@ -51,10 +51,10 @@ function createMirrorCabin({T,mounts,b,position,add,btn,action,makeButton,dragHi
  }
  }
  function renderSettings(section,current){
- const car=!!current.settings.center,count=car?'三面':'四面';const mirrors=section(count+'後照鏡精細調整（直接在此頁操作）','mirrors');
+ const car=!!current.settings.center,bus=current.vehicleId===globalThis.BusDescriptor?.id,count=bus?'兩面':car?'三面':'四面';const mirrors=section(count+'後照鏡精細調整（直接在此頁操作）','mirrors');
  add(mirrors,'p',null,'依原規則須停車、回正並使用空檔；開始調整會自動拉起手煞車。');
  const mirrorRegion=add(mirrors,'div',null,'','cab-mirror-setting');
- const mirrorKeys=car?[['left','左後照鏡'],['right','右後照鏡'],['center','中央後照鏡']]:[['left','左上後照鏡'],['right','右上後照鏡'],['leftWide','左下廣角鏡'],['rightWide','右下廣角鏡']];
+ const mirrorKeys=bus?[['left','左後照鏡'],['right','右後照鏡']]:car?[['left','左後照鏡'],['right','右後照鏡'],['center','中央後照鏡']]:[['left','左上後照鏡'],['right','右上後照鏡'],['leftWide','左下廣角鏡'],['rightWide','右下廣角鏡']];
  let started=false;const begin=()=>{if(started&&b.snapshot().view===0&&Math.abs(b.snapshot().probe)<.5&&Math.abs(b.snapshot().speed)<=.18)return true;started=!!action('mirrorBegin');return started;};
  for(const [key,title] of mirrorKeys){
   const group=add(mirrorRegion,'section');add(group,'b',null,title);

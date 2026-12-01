@@ -112,7 +112,7 @@ function openModal(name){window.TruckMobileTouch?.release();
   for(const [id,label] of [[0,'一般模式'],[1,'老師傅模式'],[2,'地獄模式']]){const p=svc.btn(rr,label,()=>{svc.action('mode',id);closeModal()});if(s.difficultyMode===id)p.classList.add('selected')}
   svc.sub(d,'教練示範（不是難度模式）');const coachControls=svc.row(d);coachControls.style.flexWrap='nowrap';
   const coachStart=svc.btn(coachControls,'開始示範',()=>{svc.action('coach');if(svc.b.snapshot().coach)svc.action('coachSpeed',speed.value);closeModal()});
-  coachStart.style.flex='1 1 0';const label=svc.add(coachControls,'label',null,'示範速度');label.style.cssText='flex:1 1 0;min-width:0;white-space:nowrap';const speed=svc.add(label,'select');speed.style.maxWidth='none';
+  coachStart.style.flex='1 1 0';if(s.vehicleId===globalThis.BusDescriptor?.id){coachStart.disabled=true;coachStart.title='公車教練路線尚未校準';coachStart.textContent='公車教練尚未校準';}const label=svc.add(coachControls,'label',null,'示範速度');label.style.cssText='flex:1 1 0;min-width:0;white-space:nowrap';const speed=svc.add(label,'select');speed.style.maxWidth='none';
   for(const v of ['0.5','1','2','4']){const o=new Option(v+'×',v);speed.add(o)}speed.value=String(s.coachSpeed||1);window.TruckMobileModal?.adaptSelect(speed);speed.addEventListener('change',()=>{if(svc.b.snapshot().coach)svc.action('coachSpeed',speed.value)});
  }else if(name==='settings'){
   renderSettings(d);

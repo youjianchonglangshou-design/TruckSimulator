@@ -1,4 +1,4 @@
-/* TruckSimulator v6.0.0-alpha.REBUILD-DEV.17-P09-RC18 — real-game bridge into user-approved RC15 Three.js shell.
+/* TruckSimulator v6.0.0-alpha.REBUILD-DEV.17-P09-RC23 — real-game bridge into user-approved RC15 Three.js shell.
    No duplicate physics, stages, weather, music player, or quality controller. */
 (()=>{'use strict';
 const $=id=>document.getElementById(id), b=window.TruckCabinBridge, M=window.TruckCabinRebuild, U=window.TruckCabinUserLayout;
@@ -22,14 +22,21 @@ let appliedPixelRatio=0,contextLossCount=0,contextLost=false,contextRestoreDeadl
 const quality={ultra:1.5,high:1.5,balanced:1.5,safe:1.5,emergency:1.5};
 let paintingDirty=true;
 let mirrorCabin=null,radarCabin=null,car=null,carKey='',carPublisher=null,carButtons=[],carGearDrag=null,carPaint=null,carPaintRevision=-1,carMirrorMaterial=null,carMusic=null;
-const isCar=()=>b.vehicles.activeId()!=='truck';
-function vehiclePaint(){if(!carPaint)carPaint=TruckVehiclePaint.create(b.vehicles.storageFor('NissanMarch_K13'));return {get:()=>({shell:carPaint.get()||'#e9e9e4'}),set:(k,v)=>carPaint.set(v),save:()=>true,reset:()=>carPaint.reset()};}
+const isCar=()=>b.vehicles.activeId()!=='truck',isBus=()=>b.vehicles.activeId()===BusDescriptor.id;let paintKey='';
+function vehiclePaint(){if(!carPaint||paintKey!==b.vehicles.activeId()){paintKey=b.vehicles.activeId();carPaint=TruckVehiclePaint.create(b.vehicles.storageFor(paintKey));}return {get:()=>({shell:carPaint.get()||'#e9e9e4'}),set:(k,v)=>carPaint.set(v),save:()=>true,reset:()=>carPaint.reset()};}
 function currentPaint(){return isCar()?vehiclePaint():paint;}
 function releaseCar(){if(!car)return;clearMobileButtonFlashes();TruckV6TransmissionCabinInstance().cancelDrag();carPublisher?.unmount();carPublisher=null;if(physicalPressed?.button?.vehicleMesh){cancelPhysicalLongPress();physicalPressed=null;}if(physicalHover?.vehicleMesh)physicalHover=null;if(carMirrorMaterial){const {face,original}=carMirrorMaterial;face.material.dispose();face.material=original;carMirrorMaterial=null;}scene.remove(car.root);carMusic=null;car.dispose();car=null;carKey='';carButtons=[];carGearDrag=null;}
-function ensureCar(s){const provider=TruckVehicleCabins.get(s.vehicleId),p=K13ApprovedLayout.settings,key=s.vehicleId+':'+K13Native.eyePose(p,s.probe).outside;
+function ensureCar(s){const provider=TruckVehicleCabins.get(s.vehicleId),bus=isBus(),p=K13ApprovedLayout.settings,key=bus?s.vehicleId:s.vehicleId+':'+K13Native.eyePose(p,s.probe).outside;
  if(car&&key===carKey)return;
  if(!car)mirrorCabin.unmount();else releaseCar();
  car=provider.buildModel({inside:true,look:s.probe});carKey=key;carPaintRevision=-1;scene.add(car.root);
+ if(bus){
+  BusLiveDisplay.initArtwork(car,drawPhysicalGlyph);
+  const normalize=geo=>{normalizeMirrorUV(geo);const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setX(i,1-uv.getX(i));uv.needsUpdate=true;return geo};
+  carPublisher=TruckMirrorCabin.createMirrorCabin({T,mounts:{mirrorFaces:car.mirrorFaces},b,position,add,btn,action,makeButton:(host,id,title,fn)=>{const el=add(host,'button',id,title,'cab-physical');on(el,fn);return el},dragHints:window.TruckMirrorDragHints,normalizeMirrorUV:normalize});carPublisher.mount();carPublisher.mountControls(host);
+  const labels={head:'燈光',high:'遠光燈',horn:'喇叭',wiper:'雨刷',settings:'設定',levels:'選關',exit:'下車',mode:'駕駛模式',restart:'重來',music:'YouTube',environment:'天氣／環境設定',radar:'俯視雷達開關',brake:'手剎車 B',gear:'排檔'};
+  carButtons=car.buttons.map(({mesh,action:a,glyph,value})=>({mesh,vehicleMesh:true,label:labels[a],kind:glyph||({music:'youtube',brake:'parking'})[a]||a,mode:['settings','levels','exit'].includes(a)?'door':'wheel',run:()=>{if(['settings','levels','mode'].includes(a))openModal(a);else if(a==='horn')horn();else if(a==='gear')action('gear',value);else action(({head:'lights',exit:'view'})[a]||a)},longRun:a==='head'?()=>action('high'):null}));return;
+ }
  const m=car.native.mounts;
  // Each K13 cabin owns its wave texture; use the same playback state and animation as the truck.
  const musicSurfaces={};
@@ -47,7 +54,8 @@ function ensureCar(s){const provider=TruckVehicleCabins.get(s.vehicleId),p=K13Ap
  const labels={head:'燈光',horn:'喇叭',wiper:'雨刷',settings:'設定',levels:'選關',exit:'下車',mode:'駕駛模式',restart:'重來',music:'YouTube',radar:'雷達',brake:'手剎車',gear:'排檔','gear-cycle':'排檔'};
  carButtons=(car.native.root.userData.equipmentHits||[]).map(mesh=>{const a=mesh.userData.k13Action;return {mesh,vehicleMesh:true,label:labels[a]||a,kind:({head:'lowbeam',brake:'parking',music:'youtube'})[a]||a,mode:['settings','levels','exit'].includes(a)?'door':'wheel',run:()=>{if(['settings','levels','mode'].includes(a))openModal(a);else if(a==='horn')horn();else if(a==='gear')action('gear',mesh.userData.k13Value);else if(a==='gear-cycle')action('gear',b.snapshot().gear===1?0:b.snapshot().gear===0?-1:1);else action(({head:'lights',exit:'view'})[a]||a)},longRun:a==='head'?()=>action('high'):null}});
 }
-function carFrame(s,ms){const previousCar=car;ensureCar(s);const p=TruckVehicleCabins.get(s.vehicleId).cameraPose(car.settings,s.probe,true);if(camera.fov!==p.fov){camera.fov=p.fov;camera.updateProjectionMatrix();}camera.position.set(...p.eye);camera.lookAt(...p.target);shell.visible=mounts.root.visible=false;car.root.visible=s.view===0;
+function carFrame(s,ms){const previousCar=car;ensureCar(s);const p=TruckVehicleCabins.get(s.vehicleId).cameraPose(car.settings,s.probe,true);if(isBus())p.fov=BusVerticalFov(p.fov,worldW/Math.max(1,worldH));if(camera.fov!==p.fov){camera.fov=p.fov;camera.updateProjectionMatrix();}camera.position.set(...p.eye);camera.lookAt(...p.target);shell.visible=mounts.root.visible=false;car.root.visible=s.view===0;
+ if(isBus()){vehiclePaint();if(carPaintRevision!==carPaint.revision()){const color=carPaint.get();for(const n of ['dashCap','dashBase','rightConsole','leftWall','roof']){const o=car.objects.get(n);o.material.color.set(color||o.userData.color);}carPaintRevision=carPaint.revision();}BusLiveDisplay.update(car,s,ms,b.getRadar(),TruckV6TransmissionCabinInstance().isDragging());if(car!==previousCar||ms-lastHud>=75){updateHud(s);lastHud=ms;}carPublisher.update(s);renderCabin(car.root.visible);updateAnchors(s);return;}
  vehiclePaint();if(carPaintRevision!==carPaint.revision()){TruckVehiclePaint.applyK13(car,carPaint.get(),TruckCabinPaint,true);carPaintRevision=carPaint.revision();}
  const seconds=Math.floor(s.elapsed),time=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');K13LiveDisplay.update(car,{state:{v:s.speed/3.6,hits:s.hits,gear:s.gear,steer:s.steer,braking:s.hand},hand:s.hand,devices:{distance:s.difficultyMode===0,mirrors:s.difficultyMode!==2,radar:s.radarEnabled&&s.difficultyMode===0,environment:s.environment||{}},distance:s.distance,distanceLabel:s.driveThrough||s.mission?.mountain||s.mission?.route==='out'?'迄點距離':'後端距離',time,now:ms,radarRevision:TruckRadarSystem.revision(b.getRadar()),drawRadar:c=>{const src=b.getRadar();if(src?.width){const [w,h]=TruckTextTexture.size(c);TruckTextTexture.context(c).drawImage(src,0,0,w,h)}}});
  carMusic.updateYoutubeWave(ms);
@@ -293,6 +301,7 @@ function drawPhysicalGlyph(ctx,kind){
  }else if(kind==='sliders'){
   for(let i=0;i<3;i++){const y=-33+i*33;stroke([[-52,y],[52,y]]);const x=[-19,19,-2][i];
    ctx.fillStyle='#d4fff9';ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#edfaff'}
+ }else if(kind==='restart'){ctx.beginPath();ctx.arc(0,0,37,-Math.PI*.65,Math.PI*1.1);ctx.stroke();stroke([[-50,-29],[-39,-42],[-25,-21]]);
  }else if(kind==='horn'){
   // Bold steering wheel horn silhouette: unmistakable even from the normal driving eye point.
   stroke([[-48,-18],[-18,-18],[12,-43],[12,43],[-18,18],[-48,18],[-48,-18]]);
@@ -412,7 +421,7 @@ function pickPhysicalButton(e){
  else pointerNdc.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
  camera.updateMatrixWorld();mounts.root.updateWorldMatrix(true,true);
  raycaster.setFromCamera(pointerNdc,camera);
- if(isCar()){const mesh=car&&K13LiveDisplay.pick(car,raycaster);return carButtons.find(x=>x.mesh===mesh)||null;}
+ if(isCar()){const mesh=car&&(isBus()?BusLiveDisplay:K13LiveDisplay).pick(car,raycaster);return carButtons.find(x=>x.mesh===mesh)||null;}
  // RC35: original RC32 non-wiper raycast. Rain uses its own DOM target.
  const intersections=raycaster.intersectObjects(physicalButtons.filter(x=>x.kind!=='wiper').map(x=>x.mesh),false);
  return physicalButtons.find(x=>x.mesh===intersections[0]?.object)||null;
@@ -421,7 +430,7 @@ function pickPhysicalButton(e){
 // along the projected 3D gear-track axis, so perspective and screen size
 // do not affect selection (including mobile landscape).
 
-var TruckV6TransmissionCabinPrivate;function TruckV6TransmissionCabinInstance(){return TruckV6TransmissionCabinPrivate||(TruckV6TransmissionCabinPrivate=TruckV6TransmissionCabin.createTransmissionSystemCabin({get action(){return action},get b(){return b},get camera(){return camera},get canvas(){return canvas},get cl(){return cl},get hidePhysicalTooltip(){return hidePhysicalTooltip},get local(){return local},get mounts(){return mounts},get dragRoot(){return isCar()?car?.root:mounts.root},get dragLocal(){return isCar()?n=>car?.root.getObjectByName(n):local},get dragTolerance(){return isCar()?5:0},get physicalHover(){return physicalHover},set physicalHover(value){physicalHover=value},get pointerNdc(){return pointerNdc},get raycaster(){return raycaster},get setPhysicalFeedback(){return setPhysicalFeedback},get T(){return T},get ui(){return ui},get worldH(){return worldH},get worldW(){return worldW}}));}
+var TruckV6TransmissionCabinPrivate;function TruckV6TransmissionCabinInstance(){return TruckV6TransmissionCabinPrivate||(TruckV6TransmissionCabinPrivate=TruckV6TransmissionCabin.createTransmissionSystemCabin({get action(){return action},get b(){return b},get camera(){return camera},get canvas(){return canvas},get cl(){return cl},get hidePhysicalTooltip(){return hidePhysicalTooltip},get local(){return local},get mounts(){return mounts},get dragRoot(){return isCar()?car?.root:mounts.root},get dragLocal(){return isCar()?n=>car?.root.getObjectByName(n):local},get dragTolerance(){return isCar()?5:0},get gearBaseY(){return isBus()?car?.baseKnobY||0:0},get setGearPreview(){return isBus()&&car?offset=>car.setShift(offset):null},get gearDragPoint(){return isBus()&&car?offset=>car.knobRest.clone().add(new T.Vector3(0,0,offset/.085*car.shiftTravel)):null},get physicalHover(){return physicalHover},set physicalHover(value){physicalHover=value},get pointerNdc(){return pointerNdc},get raycaster(){return raycaster},get setPhysicalFeedback(){return setPhysicalFeedback},get T(){return T},get ui(){return ui},get worldH(){return worldH},get worldW(){return worldW}}));}
 function pickShifterKnob(e){return TruckV6TransmissionCabinInstance().pickShifterKnob(e)}
 function gearAxisInPixels(...args){return TruckV6TransmissionCabinInstance().gearAxisInPixels(...args)}
 function startShifterDrag(e){return TruckV6TransmissionCabinInstance().startShifterDrag(e)}
@@ -526,12 +535,12 @@ function initUi(){
  ui.angleSlider=add(sliderRow,'input','cabAngleSlider');ui.angleSlider.type='range';ui.angleSlider.min='-180';ui.angleSlider.max='90';ui.angleSlider.step='1';ui.angleSlider.value='0';ui.angleSlider.setAttribute('aria-label','目前左探頭、右探頭角度');
  ui.angleValue=add(sliderRow,'output','cabAngleValue','回正 0°');
  ui.angleSlider.addEventListener('input',()=>b.setLook(+ui.angleSlider.value));
- const mission=add(host,'div','cabMission');ui.missionTitle=add(mission,'strong',null,'');ui.missionText=add(mission,'small',null,'');
+ const mission=add(host,'div','cabMission');ui.missionTitle=add(mission,'strong',null,'');ui.missionText=add(mission,'small',null,'');ui.busDistance=add(mission,'small','cabBusDistance','');
  ui.weather=add(host,'div','cabWeather','');ui.weather.innerHTML='<svg viewBox="0 0 48 38" aria-hidden="true"><circle class="wx-sun" cx="16" cy="14" r="7" fill="#ffdb85"/><path class="wx-cloud" d="M12 24 Q9 17 17 15 Q20 6 30 11 Q39 10 39 20 Q44 27 35 29 H17 Q11 29 12 24" fill="#d8e7f2"/><path class="wx-rain" d="M19 30l-2 5M28 30l-2 5M37 30l-2 5" stroke="#8ae0f9" stroke-width="2.3"/></svg><span></span>';
  ui.weatherText=ui.weather.querySelector('span');
  ui.danger=add(host,'div','cabDanger','');ui.danger.hidden=true;
  ui.help=add(host,'button','cabHelp','?','cab-control');on(ui.help,()=>openModal('help'));
- add(host,'span','cabBrand','TERMINAL DRIVER · v6.0.0-alpha.REBUILD-DEV.17-P09-RC18');
+ add(host,'span','cabBrand','TERMINAL DRIVER · v6.0.0-alpha.REBUILD-DEV.17-P09-RC23');
  const make=(id,title,func,cls='')=>{const btn=add(host,'button',id,title,'cab-physical '+cls);btn.title=title;btn.setAttribute('aria-label',title);on(btn,func);return btn};
  ui.returnCab=add(host,'button','cabReturn','上車','cab-control');on(ui.returnCab,()=>action('view'));
  // The seven physical door/wheel switches are Three.js meshes, not HTML buttons.
@@ -609,7 +618,7 @@ function updateAnchors(s){
  const active=s.view===0;
 
  updateWiperHitPreview(s);
- document.body.classList.toggle('cab-k13-active',isCar());
+ document.body.classList.toggle('cab-k13-active',isCar()&&!isBus());document.body.classList.toggle('cab-bus-active',isBus());
  window.TruckPerformance?.setCabinHudActive?.(active);
  if(!active||ui.modal?.classList.contains('open')){setPhysicalFeedback(physicalHover,0);physicalHover=null;hidePhysicalTooltip()}
  document.body.classList.toggle('cab-inspecting',s.view===3);
@@ -623,7 +632,7 @@ function updateAnchors(s){
  ui.returnCab.style.display=s.view===3?'block':'none';
  ui.angleSlider.disabled=!active||!b.lookAllowed();
  ui.angleSlider.setAttribute('aria-disabled',String(ui.angleSlider.disabled));
- if(isCar()){carPublisher?.updateAnchors(s);ui.weather.style.display='none';const orientation=$('cabRadarOrientation');if(orientation)orientation.style.display='none';if(window.TruckMobileCabin)window.TruckMobileCabin.anchors(s,carButtons.map(button=>({...button,visible:active&&Math.abs(s.probe)<1&&(button.kind!=='radar'||s.difficultyMode===0),bounds:()=>mobileProjectedBounds(button.mesh)})),mobileProjectedBounds(car?.root.getObjectByName('shifter-knob')));return;}
+ if(isCar()){carPublisher?.updateAnchors(s);ui.weather.style.display='none';const orientation=$('cabRadarOrientation');if(orientation){if(isBus()&&active&&s.radarEnabled&&s.difficultyMode===0){orientation.textContent=s.radarOrientation==='auto'?'AUTO · '+(s.radarResolvedOrientation==='fixed'?'地圖固定':'車頭固定'):s.radarOrientation==='fixed'?'地圖固定':'車頭固定';const mesh=car.objects.get('secondaryDisplay');mesh.updateWorldMatrix(true,false);const v=new T.Vector3(-.25,.37,-.55).applyMatrix4(mesh.matrixWorld);position(orientation,{visible:true,getWorldPosition(out){return out.copy(v)}});}else orientation.style.display='none';}if(window.TruckMobileCabin)window.TruckMobileCabin.anchors(s,carButtons.map(button=>({...button,visible:active&&Math.abs(s.probe)<1&&(button.kind!=='radar'||s.difficultyMode===0),bounds:()=>mobileProjectedBounds(button.mesh)})),mobileProjectedBounds(car?.root.getObjectByName('shifter-knob')));return;}
  refreshPhysicalButtonLabels(s);
  registry.invoke("mirror","updateAnchors",s);registry.invoke("radar","anchor",s);
  {const p=new T.Vector3(1.52,1.30,-1.37);position(ui.weather,{visible:true,getWorldPosition(v){return v.copy(p)}})}
@@ -648,7 +657,7 @@ function updateHud(s){updateCoach(s);ui.angleSlider.value=String(Math.round(s.pr
  ui.angleValue.textContent=s.probe<-.5?`左探 ${Math.round(-s.probe)}°`:s.probe>.5?`右探 ${Math.round(s.probe)}°`:'回正 0°';
  for(const [d,elid] of [[-180,'cabLook-180'],[0,'cabLook0'],[90,'cabLook90']]){
   const el=$(elid);if(el)el.classList.toggle('active',Math.abs(s.targetProbe-d)<1)}
- ui.missionTitle.textContent=s.missionTitle;ui.missionText.textContent=s.missionText;
+ ui.missionTitle.textContent=s.missionTitle;ui.missionText.textContent=s.missionText;ui.busDistance.hidden=!isBus()||s.difficultyMode!==0||!Number.isFinite(s.distance);ui.busDistance.textContent=(s.driveThrough||s.mission?.route==='out'?'迄點距離':'後端距離')+' '+(Number.isFinite(s.distance)?s.distance.toFixed(1)+' m':'—');
  ui.danger.hidden=!Number.isFinite(s.nearGap)||s.nearGap>1.2;
  if(!ui.danger.hidden)ui.danger.textContent=`障礙物接近 ${s.nearGap.toFixed(2)} m`;
  if(!isCar()){updateWeather(s);updatePillar(s);drawInstrument(s);registry.invoke("radar","update",s);}

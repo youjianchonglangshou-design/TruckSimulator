@@ -5,7 +5,7 @@
  const ids=['mirror-left-upper','mirror-left-lower','mirror-right-upper','mirror-right-lower'];
  const STORAGE_KEY='terminal-driver-mirrors-v14';
  const defaults=()=>Object.fromEntries(keys.map(k=>[k,{yaw:0,pitch:0}]));
- function createMirrorSystem({physics:P,clock,storage,createCanvas,getFrame,getRect,camera,renderView,paintView,onCapture,sceneName,panes=null,storageKey=STORAGE_KEY,defaultAngles={}}){
+ function createMirrorSystem({physics:P,clock,storage,createCanvas,getFrame,getRect,camera,renderView,paintView,onCapture,sceneName,panes=null,storageKey=STORAGE_KEY,defaultAngles={},captureScale=null}){
   const rad=Math.PI/180;
   const layout=panes||[-1,1].flatMap(side=>[false,true].map(wide=>({side,wide,key:(side===-1?'left':'right')+(wide?'Wide':''),id:ids[(side===-1?0:2)+(wide?1:0)]})));
   if(!layout.length||new Set(layout.map(p=>p.key)).size!==layout.length||new Set(layout.map(p=>p.id)).size!==layout.length)throw Error('invalid mirror layout');
@@ -26,7 +26,7 @@
    const currentFrame=frame++,stride=q.mirrorStride,measuredFps=fps||30,adaptiveStride=measuredFps>0&&measuredFps<22?Math.max(2,stride):stride;
    for(const [i,pane] of layout.entries()){
     const {side,wide}=pane,item=slots[i],r=panes?pane.rect():active3d?mirrorCaptureRect(side,wide):getRect(side,wide),{w,h}=r;
-    const scale=active3d?1.5:Math.min(1.75,dpr),px=Math.max(1,Math.round(w*scale)),py=Math.max(1,Math.round(h*scale));
+    const baseScale=active3d?1.5:Math.min(1.75,dpr),scale=captureScale?captureScale({base:baseScale,visuals:q}):baseScale,px=Math.max(1,Math.round(w*scale)),py=Math.max(1,Math.round(h*scale));
     const adj=angles[pane.key];
     const key=[sceneRevision,qualityRevision,level,view,w,h,adj.yaw,adj.pitch].join('|');
     const stale=item.key!==key||item.canvas.width!==px||item.canvas.height!==py;

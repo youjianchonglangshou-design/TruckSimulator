@@ -11,7 +11,8 @@ function create(raw,world=practiceWorld,geometry){
  const levels=Object.freeze([{id:'K13-P03-TEST',name:'單車體物理測試場',theme:'practice'}]);
  const at=(s,f)=>({x:s.x+Math.sin(s.a)*f,z:s.z+Math.cos(s.a)*f});
  const center=s=>at(s,length/2-(spec.rearOverhang??(length-L)/2)),body=s=>({...center(s),a:s.a,w:width,l:length}),rear=s=>at(s,-(spec.rearOverhang??(length-L)/2)),front=s=>at(s,L+(spec.frontOverhang??(length-L)/2)),bodies=s=>[body(s)];
- function collision(s){const b=body(s);if(world.bodyCollision)return world.bodyCollision(b);return geometry.corners(b).some(p=>world.boundary?!world.boundary(p):p.x<bounds.minX||p.x>bounds.maxX||p.z<bounds.minZ||p.z>bounds.maxZ)||obstacles.some(o=>geometry.overlap(b,o))}
+ function collisionDetails(s){const b=body(s);if(world.bodyCollision)return world.bodyCollision(b)?{kind:'stage-boundary-or-guardrail'}:null;if(geometry.corners(b).some(p=>world.boundary?!world.boundary(p):p.x<bounds.minX||p.x>bounds.maxX||p.z<bounds.minZ||p.z>bounds.maxZ))return {kind:'boundary'};const hit=world.collisionModel?world.collisionModel.query(s,obstacles).hit:obstacles.find(o=>geometry.overlap(b,o));return hit?{kind:'obstacle',obstacle:{...hit}}:null;}
+ function collision(s){return !!collisionDetails(s)}
  function start(){return {x:world.start?.x??0,z:world.start?.z??0,a:world.start?.a??0,v:0,steer:0,gear:0,hits:0,contact:false,broken:false,elapsed:0}}
  const forward=spec.maxForwardSpeed/3.6,reverse=spec.maxReverseSpeed/3.6,acc=spec.accelerationMps2??(100/3.6)/spec.acceleration0to100;
  function advance(initial,input={},dt=.02){
@@ -41,15 +42,15 @@ function create(raw,world=practiceWorld,geometry){
    const dx=Math.abs(k)<1e-9?Math.sin(s.a)*d:(Math.cos(s.a)-Math.cos(s.a+da))/k,dz=Math.abs(k)<1e-9?Math.cos(s.a)*d:(Math.sin(s.a+da)-Math.sin(s.a))/k;
    const next={...s,x:s.x+dx,z:s.z+dz,a,v,steer:steering,gear,elapsed:s.elapsed+h};
    if(world.fall?.(next)){s={...next,v:0,gear:0,broken:true,fallen:true,fallVelocity:next.v};break;}
-   if(collision(next)){
+   const reason=collisionDetails(next);if(reason){
     // Locate the last non-overlapping pose within this bounded motion step.
     let lo=0,hi=1;for(let i=0;i<20;i++){const t=(lo+hi)/2,q={...s,x:s.x+dx*t,z:s.z+dz*t,a:angle(s.a+da*t)};if(collision(q))hi=t;else lo=t;}
     const hits=s.hits+(s.contact?0:1),x=s.x+dx*lo,z=s.z+dz*lo;
-    s={...s,x,z,a:angle(s.a+da*lo),v:0,steer:steering,gear:hits>=10?0:gear,elapsed:s.elapsed+h+remaining,contact:true,contactX:s.contact?s.contactX:x,contactZ:s.contact?s.contactZ:z,hits,broken:hits>=10};break;
+    s={...s,x,z,a:angle(s.a+da*lo),v:0,steer:steering,gear:hits>=10?0:gear,elapsed:s.elapsed+h+remaining,contact:true,...(world.collisionModel?{collisionReason:reason}:{}),contactX:s.contact?s.contactX:x,contactZ:s.contact?s.contactZ:z,hits,broken:hits>=10};break;
    }
-   if(s.contact&&Math.hypot(next.x-s.contactX,next.z-s.contactZ)>.18){next.contact=false;delete next.contactX;delete next.contactZ;}s=next;
+   if(s.contact&&Math.hypot(next.x-s.contactX,next.z-s.contactZ)>.18){next.contact=false;delete next.contactX;delete next.contactZ;delete next.collisionReason;}s=next;
   }return s;
  }
- return Object.freeze({spec,maxSteer,levels,bounds,obstacles,start,advance,body,bodies,center,rear,front,collision});
+ return Object.freeze({spec,maxSteer,levels,bounds,obstacles,start,advance,body,bodies,center,rear,front,collision,collisionDetails,...(world.collisionModel&&!world.bodyCollision?{obstacleGap:(s,limit=4)=>world.collisionModel.query(s,obstacles,limit).gap}:{})});
 }
 return Object.freeze({create,practiceWorld});});
